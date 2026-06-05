@@ -1,0 +1,8 @@
+services:
+  rtl433-forwarder:
+    build: .
+    devices:
+      - /dev/bus/usb
+    env_file:
+      - .env
+    restart: unless-stopped
