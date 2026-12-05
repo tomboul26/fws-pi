@@ -185,7 +185,8 @@ def load_devices():
 def init_cloud(first_id=''):
     c = tuya_creds()
     cloud = tinytuya.Cloud(
-        apiRegion=c.get('region') or 'eu',
+        # codes FWS → tinytuya (we = Europe de l'Ouest, ue = US Est)
+        apiRegion={'we': 'eu-w', 'ue': 'us-e'}.get(c.get('region') or 'eu', c.get('region') or 'eu'),
         apiKey=c.get('key', ''),
         apiSecret=c.get('secret', ''),
         apiDeviceID=first_id
