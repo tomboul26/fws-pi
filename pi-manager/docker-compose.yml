@@ -1,0 +1,22 @@
+services:
+  pi-manager:
+    build: .
+    privileged: true
+    network_mode: host
+    volumes:
+      - ./pi-manager.py:/app/pi-manager.py:ro
+      - ./data:/pi-data
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /run/dbus:/run/dbus
+      - /home/tomboul/forwarders:/forwarders
+    environment:
+      API_URL:          https://fws.tomboul.com/connect.php
+      SEND_INTERVAL:    "300"
+      TUYA_CONTAINER:   tuya-forwarder-1
+      RTL433_CONTAINER: rtl433-forwarder-1
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

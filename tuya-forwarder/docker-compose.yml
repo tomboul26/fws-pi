@@ -1,0 +1,17 @@
+services:
+  tuya-forwarder:
+    build: .
+    network_mode: host
+    volumes:
+      - ./forwarder.py:/app/forwarder.py:ro
+      - ./data:/data
+      - ../pi-manager/data:/pi-data:ro
+    environment:
+      API_URL:        https://fws.tomboul.com/connect.php
+      SEND_INTERVAL:  "60"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

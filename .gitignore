@@ -1,1 +1,6 @@
 .env
+data/
+log/
+*.tar
+__pycache__/
+*.pyc

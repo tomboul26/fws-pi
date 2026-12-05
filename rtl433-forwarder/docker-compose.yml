@@ -1,0 +1,19 @@
+services:
+  rtl433-forwarder:
+    build: .
+    privileged: true
+    devices:
+      - /dev/bus/usb
+    env_file:
+      - .env
+    volumes:
+      - ./log:/log
+      - ./data:/data
+      - ./forwarder.py:/app/forwarder.py:ro
+      - ../pi-manager/data:/pi-data:ro
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
