@@ -4,7 +4,7 @@
 #
 # Lecture d'état : local LAN en priorité (bypass cache Tuya cloud), fallback cloud si injoignable.
 
-__version__ = '1.6'
+__version__ = '1.7'
 
 import concurrent.futures
 import json
@@ -238,6 +238,8 @@ def refresh_devices():
         sys.exit(1)
 
     devices = data['result']
+    for dev in devices:
+        dev['wan_ip'] = dev.get('ip', '')     # IP publique de la maison vue par Tuya (filtrage projet partagé)
 
     print("Scan LAN UDP broadcast...", flush=True)
     merged = 0
@@ -287,6 +289,25 @@ def refresh_devices():
     print(f"{len(devices)} device(s) sauvegardé(s) dans {DEVICES_FILE}:", flush=True)
     for d in devices:
         print(f"  {d.get('name', '?'):30s}  {d['id']}  ip={d.get('ip', '?')}", flush=True)
+
+
+_pub_ip = {'t': 0, 'ip': ''}
+
+def public_ip():
+    """IP publique du Pi (cache 1 h) : le serveur n'accepte une prise nouvelle d'un projet Tuya partagé
+    que si elle est dans la même maison (même IP publique)."""
+    if time.time() - _pub_ip['t'] < 3600 and _pub_ip['ip']:
+        return _pub_ip['ip']
+    for url in ('https://api.ipify.org', 'https://ifconfig.me/ip', 'https://icanhazip.com'):
+        try:
+            with urllib.request.urlopen(url, timeout=5) as resp:
+                ip = resp.read().decode().strip()
+            if ip and len(ip) < 46:
+                _pub_ip.update(t=time.time(), ip=ip)
+                return ip
+        except Exception:
+            pass
+    return _pub_ip['ip']
 
 
 def get(params):
@@ -491,6 +512,8 @@ def send_device(dev, values):
         'id':       dev['id'],
         'name':     dev.get('name', dev['id']),
         'ip':       dev.get('ip', ''),
+        'wanIp':    dev.get('wan_ip', ''),
+        'piIp':     public_ip(),
     }
     auth_params(params)
     # compte du Pi : une prise nouvelle rejoint directement le foyer du Pi (sinon « sans propriétaire »)
@@ -500,6 +523,7 @@ def send_device(dev, values):
     params.update(values)
     r = get(params)
     debug(f"  -> datasend réponse={r}")
+    return r
 
 
 def main():
@@ -517,6 +541,7 @@ def main():
         debug(f"Erreur init cloud: {cloud.error}")
 
     global _last_progress
+    ignored = set()
     threading.Thread(target=stall_watchdog, daemon=True).start()
     while True:
         _last_progress = time.time()
@@ -530,10 +555,13 @@ def main():
             debug("Commande refresh reçue — rechargement des devices Tuya...")
             refresh_devices()
             devices = load_devices()
+            ignored.clear()
             cloud = init_cloud(devices[0]['id'] if devices else '')
             debug(f"{len(devices)} device(s) rechargé(s)")
 
         for dev in devices:
+            if dev['id'] in ignored:
+                continue
             name = dev.get('name', dev['id'])
             debug(f"Poll {name}...")
             _last_progress = time.time()
@@ -546,7 +574,11 @@ def main():
             if values is None:
                 values = {'online': 0}
 
-            send_device(dev, values)
+            r = send_device(dev, values)
+            if isinstance(r, dict) and r.get('action') == 'ignore':
+                # prise d'un autre foyer (projet Tuya partagé) : plus interrogée jusqu'au prochain rechargement
+                ignored.add(dev['id'])
+                debug(f"  -> {name} : prise d'un autre foyer, écartée")
 
         debug(f"Cycle terminé, attente {SEND_INTERVAL}s")
         time.sleep(SEND_INTERVAL)
