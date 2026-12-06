@@ -14,7 +14,7 @@ import urllib.request
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-__version__ = '1.0'
+__version__ = '1.1'
 
 # ─── Config ───────────────────────────────────────────────────────────────────
 
